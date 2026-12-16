@@ -1,6 +1,6 @@
 ---
 name: literature-download
-description: 按 DOI、文献题名、公开 PDF 链接或 CSV 清单补取学术论文。适用于开放获取、通过用户授权的专用 Edge 或 Chrome 使用知网、纬度学术资源在线、ScienceDirect 等机构订阅，以及手动 PDF 的核验、去重、归档和 Zotero 本地题录对照。只需检索文献或撰写综述时无需启用。
+description: 按 DOI、文献题名、公开 PDF 链接或 CSV 清单补取学术论文。适用于开放获取、通过用户授权的专用 Edge 或 Chrome 使用知网、纬度学术资源在线、ScienceDirect 等机构订阅，以及手动 PDF 的核验、去重、归档、Zotero 10 或旧版本地接口检查和题录对照。只需检索文献或撰写综述时无需启用。
 ---
 
 # 文献下载自动化
@@ -9,7 +9,7 @@ description: 按 DOI、文献题名、公开 PDF 链接或 CSV 清单补取学�
 
 ## 1　先核对队列
 
-使用资料库的绝对路径。已有自定义台账时先核对字段。内置工具管理自己的 `library.csv`，不要把它当成任意项目旧清单的替代品。新建资料库放在仓库和技能目录之外。
+使用资料库的绝对路径。项目已有专用入库脚本和自定义台账时，沿用项目流程，勿在原目录另建 `library.csv`。内置工具管理自己的 `library.csv`。新建资料库放在仓库和技能目录之外。
 
 ```text
 python <脚本> --library <资料库> init
@@ -38,9 +38,19 @@ python <脚本> --library <资料库> fetch --mode browser --list <队列> --ids
 python <脚本> --library <资料库> sync --list <队列>
 python <脚本> --library <资料库> sync --list <队列> --apply
 python <脚本> --library <资料库> audit
+```
+
+## 4　检查 Zotero 并核对父条目
+
+用户要求核对 Zotero 时，在客户端加载完成后检查本地 API。仅检查连接时只运行第一条，不创建资料库。若返回 403，提示在“设置 → 高级”允许本机其他应用与 Zotero 通信。报告时区分桌面版本、接口版本和个人库顶层记录数。独立笔记和独立附件也占顶层记录。
+
+```text
+python <脚本> zotero --check
 python <脚本> --library <资料库> zotero --match
 ```
 
-只在用户要求时做 Zotero 对照。`zotero --match` 读取本机已开启 API 的个人库，`zotero` 只做离线导出。查看 `zotero/zotero_match.csv`，已有父键优先复用。待导入题录见 `zotero/zotero_import.ris`。交由本人在 Zotero 导入并核对附件，报告中区分导出、导入和附件已关联三种状态。
+`--match` 只读个人库。Zotero 10 分页读取时校验实例标识，旧版按可用响应头核对。若读取过程中切换库或同步导致版本变化，先等库稳定再重试，不沿用旧结果。用户指定离线导出时运行 `python <脚本> --library <资料库> zotero`，注明父键未联网复核。
+
+查看 `zotero/zotero_match.csv`，已有父键优先复用。待导入题录见 `zotero/zotero_import.ris`。交由本人在 Zotero 导入并核对附件，报告中区分导出、导入和附件已关联三种状态。
 
 按编号逐项给出渠道、结果、文件名、清单号和待办。只报告真实完成的阶段。未取得全文的资料列出题名、作者年份、DOI 或公开入口与失败原因。资料库、运行日志、浏览器配置及包含绝对路径的 RIS 只留本机。

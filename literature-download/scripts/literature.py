@@ -433,6 +433,10 @@ def sync(lib, queue, apply):
 
 
 def execute(args):
+    if args.action == "zotero" and args.check:
+        from zotero_export import check_zotero
+        print(" | ".join(f"{k} {v}" for k, v in check_zotero().items()))
+        return 0
     lib = Library(args.library)
     with lib.locked():
         lib.load()
@@ -492,7 +496,7 @@ def execute(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="文献下载自动化")
-    parser.add_argument("--library", required=True, help="独立资料目录，放在技能目录以外")
+    parser.add_argument("--library", help="独立资料目录，放在技能目录以外。仅 zotero --check 可省略")
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("init", help="初始化目录和空表")
     for key, desc in (("check", "离线预检"), ("fetch", "按授权渠道逐篇下载"),
@@ -507,9 +511,13 @@ def main(argv=None):
         if key == "sync":
             cmd.add_argument("--apply", action="store_true", help="归档并登记，成功后移除收件目录里的原件")
     sub.add_parser("audit", help="核对登记文件及 SHA-256")
-    sub.add_parser("zotero", help="生成待导入题录和父键对照").add_argument(
-        "--match", action="store_true", help="先通过 Zotero 本机只读 API 匹配")
+    zotero = sub.add_parser("zotero", help="检查本地 API 或生成待导入题录和父键对照")
+    mode = zotero.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="只读检查桌面端版本、API 和顶层记录数，不写文件")
+    mode.add_argument("--match", action="store_true", help="先通过 Zotero 本机 API 只读匹配")
     args = parser.parse_args(argv)
+    if not args.library and not (args.action == "zotero" and args.check):
+        parser.error("请在子命令前指定 --library 资料目录")
     try:
         return execute(args)
     except (ValueError, RuntimeError, OSError, ImportError, csv.Error) as error:

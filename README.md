@@ -9,6 +9,7 @@
 | 一串 DOI 或公开 PDF 直链 | `fetch --mode oa` | 从开放来源收取可核验的 PDF |
 | 有机构订阅的文献 | `fetch --mode browser` | 用本人登录的专用 Edge 或 Chrome 点击匹配文章的 PDF 按钮 |
 | 已手动下载的 PDF | `sync` | 用首页核对题名，预览新文件名与清单序号 |
+| 刚升级的 Zotero | `zotero --check` | 检查桌面端版本、本地 API 和个人库顶层记录数 |
 | 已归档的论文 | `zotero --match` | 查找 Zotero 个人库中的父条目，导出待导入题录和对照表 |
 
 ## 安装到 Codex
@@ -84,15 +85,24 @@ A01,OA,Deep Residual Learning for Image Recognition,10.48550/arXiv.1512.03385,ht
 
 只下载你有权取得的论文。执行前确认站点允许相应使用。脚本在两篇尝试之间随机等待 8–15 秒，同一订阅站点连续最多处理 10 篇。开放模式同一篇最多尝试 3 个候选 PDF 地址，间隔至少 5 秒。遇付费、权限限制、验证码或滑块时跳过或等待本人处理。`--interactive` 仅用于可交互终端。网站改版、内嵌阅读器、跨站验证等情况可能需要本人手动保存 PDF。没有自动购买、绕过验证或获取 CAJ 的功能。
 
-## Zotero 和运行记录
+## Zotero 10 和旧版资料库
+
+**首次使用或升级后，先检查连接。** 打开 Zotero，等资料库加载完毕。在“设置 → 高级”勾选允许本机其他应用与 Zotero 通信。检查命令只读本机接口的响应头，无需准备文献清单。
 
 ```powershell
-& $py $cli --library $lib zotero
-# 已在 Zotero 中开启本地 API 时，可改用以下命令
+& $py $cli zotero --check
 & $py $cli --library $lib zotero --match
 ```
 
-默认离线导出。加 `--match` 时只读 [Zotero 本地 API](https://www.zotero.org/support/dev/web_api/v3/local_api) 的个人库，先核父键，再按 DOI 或唯一完整题名匹配。核对 `zotero_match.csv` 后，在 Zotero 的“文件 → 导入”中选择 `zotero_import.ris`。RIS 记录本机 PDF 位置，导入后请核对作者、文献类型和附件。客户端可能复制附件。对已有父条目，需要在 Zotero 中手动添加对应的文件链接。本工具不直接写 Zotero 数据库。
+检查结果中的桌面端版本和 API 版本是两个值。Zotero 10 使用 API v3。顶层记录数含独立笔记和独立附件，通常与论文篇数不同。连接失败时确认客户端已启动。返回 403 时检查本地 API 授权。
+
+`--match` 通过 [Zotero 本地 API](https://www.zotero.org/support/dev/web_api/v3/local_api) 只读个人库，先核父键，再按 DOI 或唯一完整题名匹配。分页时校验总数和库版本。[Zotero 10](https://www.zotero.org/support/dev/zotero_10_for_developers) 还提供实例标识，程序会逐页比对，不把标识写入导出文件。遇到切换资料库或版本变化，等同步完成后重新运行。旧版接口未返回实例标识时仍可对照。
+
+核对 `zotero/zotero_match.csv`，再在 Zotero 的“文件 → 导入”中选择 `zotero/zotero_import.ris`。RIS 记录本机 PDF 位置，导入后请核对作者、文献类型和附件。客户端可能复制附件。已有父条目时，在 Zotero 中手动添加对应的文件链接。公开版不直接修改 Zotero 库，也不需要安装插件。
+
+**只需离线导出**时运行 `& $py $cli --library $lib zotero`。此模式按本地清单生成文件，不核对个人库。导入前请先查重。
+
+## 运行记录
 
 | 资料目录中的文件 | 用途 |
 |---|---|

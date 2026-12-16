@@ -7,6 +7,7 @@ import json
 import re
 import unicodedata
 from collections import defaultdict
+from contextlib import contextmanager
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -31,27 +32,66 @@ def _title(value):
     return unicodedata.normalize("NFKC", _line(value)).casefold()
 
 
+@contextmanager
+def _top_items(query, server_id=None):
+    """只读本机个人库，不用代理，不跟随重定向。"""
+    headers = {"Zotero-API-Version": "3"}
+    if server_id:
+        headers["Zotero-Server-ID"] = server_id
+    client = HTTPConnection("127.0.0.1", 23119, timeout=15)
+    try:
+        client.request("GET", "/api/users/0/items/top?" + query, headers=headers)
+        response = client.getresponse()
+        try:
+            if response.status == 403:
+                raise RuntimeError(
+                    "Zotero 本地 API 拒绝读取（HTTP 403）。请在“设置 → 高级”允许本机其他应用与 Zotero 通信。"
+                )
+            if response.status == 412:
+                raise RuntimeError("Zotero 实例已切换，请重新对照。")
+            if response.status != 200:
+                raise RuntimeError(f"Zotero 本地读取失败（HTTP {response.status}）。")
+            if response.getheader("Zotero-API-Version") != "3":
+                raise RuntimeError("未检测到 Zotero 本地 API v3，请检查桌面端版本或端口占用。")
+            yield response
+        finally:
+            response.close()
+    except (OSError, HTTPException):
+        raise RuntimeError("无法读取本机 Zotero。请启动桌面端，等待资料库加载完成后重试。") from None
+    finally:
+        client.close()
+
+
+def check_zotero():
+    """只检查响应头，顶层记录数包含独立附件和独立笔记。"""
+    with _top_items("format=keys&limit=1") as response:
+        version = response.getheader("X-Zotero-Version") or ""
+        if len(version) > 48 or not re.fullmatch(r"[0-9]+\.[0-9]+[.0-9a-zA-Z+-]*", version):
+            version = "未返回"
+        total = response.getheader("Total-Results") or ""
+        if not re.fullmatch(r"[0-9]{1,16}", total):
+            total = "未返回"
+        return {"Zotero": version, "本地 API": "v3 可用", "个人库顶层记录": total}
+
+
 def _read_library():
-    """只读个人库，禁止重定向和环境代理，不下载 Zotero 附件。"""
+    """按页读取题录，Zotero 10 起用实例标识防止拼接不同库的结果。"""
     offset, limit = 0, 100
     parents, seen = {}, set()
-    version = None
+    version = server_id = total = None
     while True:
-        client = HTTPConnection("127.0.0.1", 23119, timeout=15)
         try:
-            path = f"/api/users/0/items/top?format=json&limit={limit}&start={offset}"
-            client.request("GET", path, headers={"Zotero-API-Version": "3"})
-            response = client.getresponse()
-            if response.status != 200:
-                raise RuntimeError(
-                    f"Zotero 本地读取失败（HTTP {response.status}）。请检查本地 API 开关。"
-                )
-            current = response.getheader("Last-Modified-Version")
-            if offset and current != version:
-                raise RuntimeError("读取期间 Zotero 库发生变化，请重新对照。")
-            version = current
-            page = json.loads(response.read())
-            total = response.getheader("Total-Results")
+            query = f"format=json&limit={limit}&start={offset}"
+            with _top_items(query, server_id) as response:
+                current = response.getheader("Last-Modified-Version")
+                instance = response.getheader("Zotero-Server-ID")
+                if instance is not None and not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", instance):
+                    raise ValueError
+                count = response.getheader("Total-Results")
+                if offset and (instance, current, count) != (server_id, version, total):
+                    raise RuntimeError("读取期间 Zotero 库发生变化，请重新对照。")
+                server_id, version, total = instance, current, count
+                page = json.loads(response.read())
             if not isinstance(page, list):
                 raise ValueError
             for item in page:
@@ -71,12 +111,10 @@ def _read_library():
                     raise ValueError
             elif len(page) < limit:
                 return parents
-        except (OSError, HTTPException, KeyError, AttributeError, TypeError, ValueError):
+        except (KeyError, AttributeError, TypeError, ValueError):
             raise RuntimeError(
                 "未能完整读取 Zotero。请检查桌面端和本地 API 后重试，本次未导出。"
             ) from None
-        finally:
-            client.close()
 
 
 def _resolve(row, parents, by_doi, by_title):
