@@ -1,0 +1,4 @@
+interface:
+  display_name: "文献下载自动化"
+  short_description: "按 DOI 或题名获取论文，核验 PDF、整理文献清单并匹配 Zotero"
+  default_prompt: "用 $literature-download 检查我的文献清单，优先下载公开全文，列出需要机构权限或手工核对的条目。"

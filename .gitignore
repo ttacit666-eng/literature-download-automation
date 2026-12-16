@@ -1,0 +1,20 @@
+# Publish only code, documentation and synthetic examples.
+*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/literature-download/
+!/literature-download/SKILL.md
+!/literature-download/agents/
+!/literature-download/agents/openai.yaml
+!/literature-download/requirements*.txt
+!/literature-download/examples/
+!/literature-download/examples/queue.csv
+!/literature-download/scripts/
+!/literature-download/scripts/*.py
+!/literature-download/scripts/*.cmd
+!/tests/
+!/tests/test_*.py
+!/tests/requirements.txt
+!/tools/
+!/tools/package.py
